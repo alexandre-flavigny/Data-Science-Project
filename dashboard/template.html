@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earthquake Database 1965–2016 · Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* One visual world, by choice: a mission-control console around a globe. The canvas is the page; HUD panels float on it. */
+:root{
+  color-scheme:dark;
+  --bg:#01030a; --panel:rgba(6,12,22,.84); --line:#1c2c44; --line-soft:#12203a;
+  --ink:#e6eefb; --ink-2:#a3b3cc; --muted:#6c7d98; --hud:#58c8ff; --amber:#ffb54d; --pink:#ff5d8f; --violet:#8a7bff; --nuke:#7dffb0;
+  --display:"Chakra Petch","Arial Narrow",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45;overflow:hidden}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hud);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header{position:fixed;z-index:4;top:0;left:0;right:0;display:flex;gap:14px;align-items:flex-start;justify-content:space-between;padding:12px 16px;pointer-events:none;flex-wrap:wrap}
+header>*{pointer-events:auto}
+h1{font-family:var(--display);font-weight:600;font-size:22px;letter-spacing:.14em;text-transform:uppercase;margin:0;color:#fff}
+.sub{margin:2px 0 0;color:var(--ink-2);font-size:12px;max-width:640px}
+.sub b{color:var(--ink);font-weight:500}
+nav{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:3px;backdrop-filter:blur(8px);max-width:100%;overflow-x:auto}
+nav button{border:0;background:none;padding:7px 13px;border-radius:3px;color:var(--ink-2);font-family:var(--display);font-weight:600;letter-spacing:.09em;text-transform:uppercase;font-size:12.5px;white-space:nowrap}
+nav button[aria-selected="true"]{background:#0f2a44;color:#fff;box-shadow:inset 0 -2px 0 var(--hud)}
+.panel{position:fixed;z-index:3;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--hud);border-radius:4px;backdrop-filter:blur(10px);padding:14px;overflow:auto}
+#ctl{left:16px;top:132px;width:340px;max-height:calc(100% - 246px)}
+#card{right:16px;top:96px;width:270px;border-left:1px solid var(--line);border-right:3px solid var(--amber);display:none}
+#card.on{display:block}
+h2{font-family:var(--display);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--hud);margin:0 0 6px;font-weight:600}
+h3{font-family:var(--display);font-size:20px;margin:0 0 2px;font-weight:600}
+.lead{color:var(--ink-2);font-size:12.5px;margin:0 0 12px}
+.note{color:var(--muted);font-size:11.5px;margin:8px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}
+.kpi{border-top:1px solid var(--line);padding-top:6px}.kpi b{display:block;font-family:var(--mono);font-size:18px;font-weight:500}.kpi span{color:var(--muted);font-size:11px}
+.row{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line-soft);padding:7px 4px;font-size:12.5px}
+.row:hover{background:#0c1a2e}.row[aria-pressed="true"]{background:#0f2a44;box-shadow:inset 3px 0 0 var(--amber)}
+.row .t{display:flex;justify-content:space-between;gap:8px}.row .m{color:var(--muted);font-size:11px;font-family:var(--mono)}
+.bar{height:5px;border-radius:2px;margin-top:3px}
+canvas.plot{width:100%;height:150px;display:block;border:1px solid var(--line-soft);border-radius:3px;background:#030812;margin-top:6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:8px}.kv div{border-top:1px solid var(--line-soft);padding-top:4px}.kv span{display:block;color:var(--muted);font-size:11px}.kv b{font-family:var(--mono);font-weight:500;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:12px}td,th{padding:4px 6px;border-bottom:1px solid var(--line-soft);text-align:left}th{color:var(--muted);font-weight:400}td.num,th.num{text-align:right}
+#time{position:fixed;z-index:3;left:50%;bottom:16px;transform:translateX(-50%);width:min(720px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 14px;display:flex;gap:14px;align-items:center;backdrop-filter:blur(10px)}
+#play{width:38px;height:38px;border-radius:50%;border:1px solid var(--hud);background:#0f2a44;font-size:14px;flex:none}
+#year{font-family:var(--display);font-size:30px;font-weight:600;letter-spacing:.06em;min-width:76px}
+#time input{flex:1;accent-color:var(--hud);min-width:60px}
+#count{color:var(--ink-2);font-size:12px;min-width:118px;text-align:right}
+#speed{border:1px solid var(--line);background:none;border-radius:3px;padding:4px 8px;font-size:12px}
+#legend{position:fixed;z-index:2;left:16px;bottom:18px;font-size:12px;color:var(--ink-2);display:flex;gap:12px;flex-wrap:wrap;max-width:330px}
+#tip{position:fixed;z-index:6;pointer-events:none;background:#061020;border:1px solid var(--line);border-radius:3px;padding:5px 8px;font-size:12px;display:none;white-space:nowrap}
+#credits{position:fixed;z-index:2;right:16px;bottom:18px;font-size:10.5px;color:var(--muted);text-align:right;max-width:300px}
+.close{position:absolute;top:8px;right:8px;border:1px solid var(--line);background:none;border-radius:3px;width:26px;height:26px;line-height:1}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:3px;padding:3px 8px;font-size:12px;background:none;margin:0 6px 6px 0}
+.chip[aria-pressed="true"]{border-color:var(--hud);background:#0f2a44}
+.tourbtn{background:var(--amber)!important;color:#1a1204!important;margin-left:4px}
+#tour{position:fixed;z-index:5;left:50%;bottom:86px;transform:translateX(-50%);width:min(720px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:4px;padding:12px 14px;display:none;backdrop-filter:blur(10px)}
+#tour p{margin:0 0 10px;font-size:15px;line-height:1.5}.tour-row{display:flex;gap:6px;align-items:center}.tour-row .num{margin:0 auto 0 8px;color:var(--muted);font-size:12px}.tour-row .chip{margin:0}
+.chip.primary{background:var(--amber);color:#1a1204;border-color:var(--amber);font-weight:600}.chip:disabled{opacity:.35}
+body.tour #tour{display:block}body.tour #legend,body.tour #credits{display:none}
+@media (max-width:900px){
+  h1{font-size:17px}.sub{display:none}nav button{padding:6px 8px;font-size:11px}
+  #ctl{left:8px;right:8px;top:auto;bottom:74px;width:auto;max-height:34%}
+  #card{left:8px;right:8px;top:auto;bottom:74px;width:auto;max-height:40%}
+  body.picked #ctl{display:none}
+  #tour{bottom:auto;top:92px}#tour p{font-size:13px}body.tour #ctl{max-height:26%}
+  #time{bottom:8px;padding:6px 10px;gap:8px}#year{font-size:22px;min-width:56px}#count,#legend,#credits{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="3D globe of the significant earthquakes of 1965 to 2016"></canvas>
+<header>
+  <div>
+    <h1>Earthquake Database</h1>
+    <p class="sub"><b id="h-ds"></b><br>Team: <b id="h-team"></b></p>
+  </div>
+  <nav role="tablist" aria-label="View">
+    <button role="tab" data-v="pulse" aria-selected="true">Overview</button>
+    <button role="tab" data-v="depth" aria-selected="false">Q1 Depth</button>
+    <button role="tab" data-v="patterns" aria-selected="false">Q2 Patterns</button>
+    <button role="tab" data-v="forecast" aria-selected="false">Q3 Forecast</button>
+    <button role="tab" data-v="clusters" aria-selected="false">Q4 Clusters</button>
+    <button id="tour-btn" class="tourbtn">▶ Tour</button>
+  </nav>
+</header>
+<section class="panel" id="ctl"></section>
+<aside class="panel" id="card"></aside>
+<div id="legend"></div>
+<div id="time"><button id="play" aria-label="Play or pause the timeline">❚❚</button><div id="year" class="num">1965</div><input type="range" id="tl" min="1965" max="2017" step="0.02" value="1965" aria-label="Year"><button id="speed">speed ×1</button><div id="count" class="num"></div></div>
+<div id="credits">Earth imagery: NASA Blue Marble and Black Marble. Plate boundaries: P. Bird (2003), PB2002. Events: USGS / NEIC.</div>
+<div id="tour"><p id="tour-t"></p><div class="tour-row"><button class="chip" id="tour-prev">← Back</button><span class="num" id="tour-n"></span><button class="chip" id="tour-x">Exit</button><button class="chip primary" id="tour-next">Next →</button></div></div>
+<div id="tip"></div>
+
+__THREE__
+<script id="tex-day" type="text/plain">__EARTH_DAY__</script>
+<script id="tex-night" type="text/plain">__EARTH_NIGHT__</script>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent), N = D.lat.length, $ = s => document.querySelector(s);
+const fmt = (v, d = 0) => Number(v).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("#h-ds").textContent = D.dataset; $("#h-team").textContent = D.team.join(" · ");
+const S = {view: "pulse", t: 1965, playing: !reduce, speed: 1, sel: -1, grp: -1, rule: -1, zone: -1, plates: true};
+if (reduce) S.t = 2017;
+const DEPTH = [[1, 0.71, 0.30], [1, 0.36, 0.56], [0.54, 0.48, 1]], DIM = [0.22, 0.30, 0.42];
+const CAT = [[0.35, 0.78, 1], [1, 0.71, 0.30], [1, 0.36, 0.56], [0.54, 0.48, 1], [0.49, 1, 0.69], [1, 0.55, 0.25], [0.95, 0.9, 0.4], [0.4, 0.9, 0.9], [0.9, 0.5, 0.9], [0.6, 0.8, 0.4], [1, 0.45, 0.4], [0.65, 0.7, 1]];
+const css = c => `rgb(${c.map(v => Math.round(v * 255)).join(",")})`;
+const depthClass = d => d < 70 ? 0 : d < 300 ? 1 : 2;
+const DEPTH_NAMES = ["Shallow", "Intermediate", "Deep"], MAG_NAMES = ["5.5–5.9", "6.0–6.9", "7.0+"], LAT_NAMES = ["Tropical", "Mid-latitude", "High-latitude"];
+const magClass = m => m < 6 ? 0 : m < 7 ? 1 : 2, latClass = l => Math.abs(l) < 23.5 ? 0 : Math.abs(l) < 60 ? 1 : 2;
+// the three items of an earthquake, exactly as in the notebook's Apriori transactions (negative depths have no item)
+const itemsOf = i => D.depth[i] < 0 ? [] : ["Depth: " + DEPTH_NAMES[depthClass(D.depth[i])], "Magnitude: " + MAG_NAMES[magClass(D.mag[i])], "Latitude: " + LAT_NAMES[latClass(D.lat[i])]];
+const dateOf = i => new Date(Date.UTC(1965, 0, 1) + D.day[i] * 864e5).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
+
+/* ---------- scene ---------- */
+const canvas = $("#gl"); let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias: true}); }
+catch (e) { document.body.insertAdjacentHTML("beforeend", '<p style="position:fixed;inset:40% 16px auto;text-align:center">This dashboard needs WebGL, which this browser has switched off. Open it in a recent Chrome, Edge, Firefox or Safari.</p>'); throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setClearColor(0x01030a, 1);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 0.05, 400);
+function xyz(lat, lon, r) { const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180; return [-r * Math.sin(phi) * Math.cos(th), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(th)]; }
+function loadTex(id) { const img = new Image(), t = new THREE.Texture(img); img.onload = () => { t.needsUpdate = true; }; img.src = document.getElementById(id).textContent.trim(); t.anisotropy = 8; return t; }
+const earthMat = new THREE.ShaderMaterial({
+  uniforms: {day: {value: loadTex("tex-day")}, night: {value: loadTex("tex-night")}, sun: {value: new THREE.Vector3(1, 0.3, 0.5).normalize()}},
+  vertexShader: "varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+  fragmentShader: "uniform sampler2D day; uniform sampler2D night; uniform vec3 sun; varying vec2 vUv; varying vec3 vN;" +
+    "void main(){ float d=dot(normalize(vN),sun); float k=smoothstep(-0.18,0.22,d); vec3 dc=texture2D(day,vUv).rgb; vec3 nc=texture2D(night,vUv).rgb;" +
+    "vec3 lit=dc*(0.30+0.62*max(d,0.0)); vec3 dark=dc*0.10+nc*vec3(1.25,1.05,0.75)*0.85; gl_FragColor=vec4(mix(dark,lit,k),1.0); }"
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), earthMat));
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.13, 64, 48), new THREE.ShaderMaterial({
+  vertexShader: "varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+  fragmentShader: "varying vec3 vN; void main(){ float f=pow(max(0.0,0.72-dot(vN,vec3(0.0,0.0,1.0))),3.2); gl_FragColor=vec4(0.30,0.62,1.0,1.0)*f*1.6; }",
+  side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false})));
+{ const n = 2600, a = new Float32Array(n * 3), c = new Float32Array(n * 3); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) { const u = rnd() * 2 - 1, t = rnd() * 6.2832, r = Math.sqrt(1 - u * u), m = 0.2 + 0.8 * Math.pow(rnd(), 4), w = rnd();
+    a[3 * i] = 150 * r * Math.cos(t); a[3 * i + 1] = 150 * u; a[3 * i + 2] = 150 * r * Math.sin(t); c[3 * i] = m * (0.8 + 0.2 * w); c[3 * i + 1] = m * 0.86; c[3 * i + 2] = m * (1 - 0.2 * w); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({size: 1.5, sizeAttenuation: false, vertexColors: true}))); }
+// plate boundaries (external dataset)
+const plateLines = (() => { const v = []; for (let k = 0; k < D.plates.length; k += 4) { if (Math.abs(D.plates[k + 1] - D.plates[k + 3]) > 180) continue; v.push(...xyz(D.plates[k], D.plates[k + 1], 1.002), ...xyz(D.plates[k + 2], D.plates[k + 3], 1.002)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x58c8ff, transparent: true, opacity: 0.42})); scene.add(l); return l; })();
+// events
+const P = new Float32Array(N * 3), col = new Float32Array(N * 4), size = new Float32Array(N), tA = new Float32Array(D.t);
+for (let i = 0; i < N; i++) { const p = xyz(D.lat[i], D.lon[i], 1.004); P[3 * i] = p[0]; P[3 * i + 1] = p[1]; P[3 * i + 2] = p[2]; size[i] = 0.011 * Math.pow(2, (D.mag[i] - 5.5) * 1.05); }
+const geo = new THREE.BufferGeometry();
+geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("col", new THREE.BufferAttribute(col, 4));
+geo.setAttribute("size", new THREE.BufferAttribute(size, 1)); geo.setAttribute("t", new THREE.BufferAttribute(tA, 1));
+const U = {uT: {value: 1965}, uScale: {value: 800}, uPx: {value: 1}, uBase: {value: 0.3}, uFade: {value: 2.6}};
+const evMat = new THREE.ShaderMaterial({uniforms: U,
+  vertexShader: "attribute vec4 col; attribute float size; attribute float t; uniform float uT; uniform float uScale; uniform float uPx; uniform float uFade; varying vec4 vCol; varying float vF;" +
+    "void main(){ float age=uT-t; vF=exp(-max(age,0.0)*uFade); vCol=col; vCol.a*=step(0.0,age); vec4 mv=modelViewMatrix*vec4(position,1.0);" +
+    "gl_PointSize=clamp(size*(1.0+2.4*vF)*max(1.0,col.a*col.a)*uScale/-mv.z,1.6*uPx,64.0*uPx); gl_Position=projectionMatrix*mv; }",
+  fragmentShader: "varying vec4 vCol; varying float vF; uniform float uBase; void main(){ if(vCol.a<0.01) discard; float r=length(gl_PointCoord-0.5)*2.0; if(r>1.0) discard;" +
+    "float core=exp(-r*r*10.0); float halo=exp(-r*4.2)*0.4*(1.0-r); float a=vCol.a*(uBase+(1.0-uBase)*min(1.0,vF*1.6));" +
+    "vec3 c=mix(vCol.rgb,vec3(1.0),0.65*vF*core); gl_FragColor=vec4(c*(core+halo)*a,1.0); }",
+  blending: THREE.AdditiveBlending, transparent: true, depthWrite: false});
+const events = new THREE.Points(geo, evMat); events.frustumCulled = false; scene.add(events);
+// energy spikes for the largest events
+const big = []; for (let i = 0; i < N; i++) if (D.mag[i] >= 8) big.push(i);
+{ const v = [], tt = [], cc = []; for (const i of big) { const h = 0.05 * Math.pow(2, (D.mag[i] - 8) * 1.6), a = xyz(D.lat[i], D.lon[i], 1.004), b = xyz(D.lat[i], D.lon[i], 1.004 + h), c = DEPTH[depthClass(D.depth[i])];
+    v.push(...a, ...b); tt.push(D.t[i], D.t[i]); cc.push(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 1, 1, 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("t", new THREE.Float32BufferAttribute(tt, 1)); g.setAttribute("c", new THREE.Float32BufferAttribute(cc, 3));
+  scene.add(new THREE.LineSegments(g, new THREE.ShaderMaterial({uniforms: U,
+    vertexShader: "attribute float t; attribute vec3 c; uniform float uT; varying vec4 vC; void main(){ vC=vec4(c,step(t,uT)); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    fragmentShader: "varying vec4 vC; void main(){ if(vC.a<0.5) discard; gl_FragColor=vec4(vC.rgb,1.0); }", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false}))); }
+const ring = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.strokeStyle = "#fff"; x.lineWidth = 5; x.beginPath(); x.arc(64, 64, 54, 0, 7); x.stroke();
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false, transparent: true})); s.visible = false; scene.add(s); return s; })();
+
+/* ---------- camera ---------- */
+const R0 = innerWidth < 900 ? 5.4 : 3.45, rig = {r: R0 * 1.25, th: 2.2, ph: 1.15}, goal = {r: R0, th: 2.6, ph: 1.15}; let idleAt = 0;
+function lookAt(lat, lon, r) { const p = xyz(lat, lon, 1); let th = Math.atan2(p[0], p[2]); while (th - rig.th > Math.PI) th -= 6.2832; while (th - rig.th < -Math.PI) th += 6.2832; goal.th = th; goal.ph = Math.min(2.6, Math.max(0.5, Math.acos(p[1]))); if (r) goal.r = r; idleAt = performance.now() + 6000; }
+const ptr = new Map(); let moved = 0, pinch = 0;
+canvas.addEventListener("pointerdown", e => { ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; canvas.setPointerCapture(e.pointerId); idleAt = performance.now(); });
+canvas.addEventListener("pointermove", e => { if (!ptr.has(e.pointerId)) { hover(e); return; } const p = ptr.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); idleAt = performance.now();
+  if (ptr.size === 1) { moved += Math.abs(dx) + Math.abs(dy); const k = 0.0022 * rig.r; goal.th -= dx * k; goal.ph = Math.min(3.0, Math.max(0.14, goal.ph - dy * k)); }
+  else if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; moved = 99; } });
+function endPtr(e) { if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); pinch = 0; if (moved < 6 && e.type === "pointerup") { const i = pick(e.clientX, e.clientY, e.pointerType === "touch" ? 24 : 12); if (i >= 0) select(i); else unselect(); } }
+canvas.addEventListener("pointerup", endPtr); canvas.addEventListener("pointercancel", endPtr);
+function zoom(f) { goal.r = Math.min(9, Math.max(1.22, goal.r * f)); idleAt = performance.now(); }
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0011)); }, {passive: false});
+const mvp = new THREE.Matrix4();
+function pick(x, y, tol) { mvp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const e = mvp.elements, W = innerWidth, H = innerHeight, c = camera.position; let best = -1, bd = tol * tol;
+  for (let i = 0; i < N; i++) { if (col[4 * i + 3] < 0.2 || D.t[i] > S.t) continue; const X = P[3 * i], Y = P[3 * i + 1], Z = P[3 * i + 2]; if (X * c.x + Y * c.y + Z * c.z < 1) continue;
+    const w = e[3] * X + e[7] * Y + e[11] * Z + e[15], sx = ((e[0] * X + e[4] * Y + e[8] * Z + e[12]) / w * 0.5 + 0.5) * W, sy = (1 - ((e[1] * X + e[5] * Y + e[9] * Z + e[13]) / w * 0.5 + 0.5)) * H;
+    const d = (sx - x) * (sx - x) + (sy - y) * (sy - y) - D.mag[i] * 3; if (d < bd) { bd = d; best = i; } } return best; }
+const tip = $("#tip"); let hT = 0;
+function hover(e) { if (e.pointerType !== "mouse") return; const now = performance.now(); if (now - hT < 45) return; hT = now; const i = pick(e.clientX, e.clientY, 10);
+  if (i < 0) { tip.style.display = "none"; return; } tip.innerHTML = `<b>M ${D.mag[i].toFixed(1)}</b> · ${dateOf(i)} · ${fmt(D.depth[i])} km deep`;
+  tip.style.display = "block"; tip.style.left = Math.min(innerWidth - 270, e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+
+/* ---------- colouring ---------- */
+const ITEMS = Array.from({length: N}, (_, i) => new Set(itemsOf(i)));
+const hasAll = (i, list) => list.every(k => ITEMS[i].has(k));
+function paint() { let shown = 0;
+  for (let i = 0; i < N; i++) { let c = DEPTH[depthClass(D.depth[i])], a = 1;
+    if (S.view === "depth" && S.grp >= 0 && (D.depth[i] < 0 || depthClass(D.depth[i]) !== S.grp)) { c = DIM; a = 0.08; }
+    else if (S.view === "patterns" && S.rule >= 0) { const r = D.q2.rules[S.rule], A = hasAll(i, r.a), B = A && hasAll(i, r.c); if (B) { c = [1, 0.85, 0.35]; a = 1.7; } else if (A) { c = [1, 0.36, 0.56]; a = 1.4; } else { c = DIM; a = 0.08; } }
+    else if (S.view === "clusters") { const z = D.cluster[i]; if (z < 0) { c = DIM; a = S.zone >= 0 ? 0.06 : 0.3; } else { c = CAT[z % CAT.length]; if (S.zone >= 0 && z !== S.zone) a = 0.1; } }
+    col[4 * i] = c[0]; col[4 * i + 1] = c[1]; col[4 * i + 2] = c[2]; col[4 * i + 3] = a; if (a >= 0.9) shown++; }
+  geo.attributes.col.needsUpdate = true; plateLines.visible = S.plates;
+  const K = (c, t) => `<span><i class="dot" style="background:${css(c)}"></i>${t}</span>`;
+  $("#legend").innerHTML = S.view === "patterns" && S.rule >= 0 ? K([1, 0.85, 0.35], "follows the rule") + K([1, 0.36, 0.56], "has the condition, not the conclusion")
+    : S.view === "clusters" ? K(CAT[0], "one colour per cluster") + K(DIM, "unclustered")
+    : K(DEPTH[0], "shallow, under 70 km") + K(DEPTH[1], "70 to 300 km") + K(DEPTH[2], "deep, 300 km or more");
+  return shown; }
+
+/* ---------- panels ---------- */
+const ctl = $("#ctl");
+function drawYears() { const c = $("#c-year"); if (!c) return; const x = c.getContext("2d"), W = c.width, H = c.height, q = D.q3, mx = Math.max(...q.counts), n = q.years.length, bw = (W - 60) / n;
+  x.clearRect(0, 0, W, H); x.font = "20px IBM Plex Mono, monospace"; x.fillStyle = "#6c7d98"; x.fillText(fmt(mx), 4, 22); x.fillText(q.years[0], 56, H - 6); x.fillText(q.years[n - 1], W - 56, H - 6);
+  q.years.forEach((y, k) => { const h = q.counts[k] / mx * (H - 60); x.fillStyle = y <= S.t ? (y === Math.floor(S.t) ? "#fff" : "#58c8ff") : "#16304e"; x.fillRect(56 + k * bw, H - 28 - h, Math.max(2, bw - 3), h); }); }
+function drawForecast() { const c = $("#c-fc"); if (!c) return; const x = c.getContext("2d"), W = c.width, H = c.height, q = D.q3, n = q.years.length, L = 56, B = 30, T = 14;
+  const lo = Math.min(...q.counts) * 0.85, hi = Math.max(...q.counts) * 1.05, X = k => L + k / (n - 1) * (W - L - 12), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const k0 = q.years.indexOf(q.test_start), line = (arr, off, colr, lw, dash) => { x.setLineDash(dash || []); x.strokeStyle = colr; x.lineWidth = lw; x.beginPath(); arr.forEach((v, k) => k ? x.lineTo(X(off + k), Y(v)) : x.moveTo(X(off + k), Y(v))); x.stroke(); x.setLineDash([]); };
+  x.clearRect(0, 0, W, H); x.font = "19px IBM Plex Mono, monospace"; x.fillStyle = "#6c7d98"; x.strokeStyle = "#12203a"; x.lineWidth = 1;
+  [Math.ceil(lo / 100) * 100, Math.floor(hi / 100) * 100].forEach(v => { x.beginPath(); x.moveTo(L, Y(v)); x.lineTo(W - 12, Y(v)); x.stroke(); x.fillText(v, 4, Y(v) + 6); });
+  [1965, 1985, 2007].forEach(y => x.fillText(y, X(q.years.indexOf(y)) - 20, H - 6));
+  x.fillStyle = "rgba(88,200,255,.08)"; x.fillRect(X(k0) - 4, T, W - 12 - X(k0) + 4, H - T - B);
+  line(q.counts.slice(0, k0 + 1), 0, "#4d5f7c", 2); line(q.counts.slice(k0), k0, "#e6eefb", 3);
+  line(q.pred["5-year mean"], k0, "#8a7bff", 3, [4, 6]); line(q.pred["Exponential smoothing"], k0, "#ffb54d", 3, [12, 6]); line(q.pred["ARIMA"], k0, "#58c8ff", 4);
+  const cur = q.years.indexOf(Math.floor(S.t)); if (cur >= 0) { x.strokeStyle = "#fff"; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X(cur), T); x.lineTo(X(cur), H - B); x.stroke(); } }
+function renderCtl() { const v = S.view;
+  if (v === "pulse") ctl.innerHTML = `<h2>Overview</h2><p class="lead">The ${fmt(N)} earthquakes of magnitude 5.5 or more recorded from 1965 to 2016, replayed in time. Each flash is one earthquake; its size follows the magnitude, its colour the depth. Spikes mark magnitude 8 and above.</p>
+      <div class="kpis"><div class="kpi"><b>${fmt(N)}</b><span>earthquakes</span></div><div class="kpi"><b>${D.years}</b><span>years</span></div><div class="kpi"><b>${Math.max(...D.mag).toFixed(1)}</b><span>largest magnitude</span></div></div>
+      <h2 style="margin-top:4px">Earthquakes per year</h2><canvas class="plot" id="c-year" width="640" height="280" aria-label="Earthquakes per year"></canvas>
+      <button class="chip" id="b-pl" aria-pressed="${S.plates}" style="margin-top:10px">Plate boundaries (2nd dataset)</button>
+      <p class="note">Drag to rotate, scroll or pinch to zoom, click an earthquake for its details. Blue lines: tectonic plate boundaries from the PB2002 model, our second dataset; ${D.near_pct} % of the earthquakes lie within 200 km of one.</p>`;
+  else if (v === "depth") ctl.innerHTML = `<h2>Q1 · Grouping by depth</h2><p class="lead">Earthquakes grouped by depth: shallow (under 70 km), intermediate (70 to 300 km), deep (300 km or more). Click a group to isolate it on the globe.</p>
+      ${D.q1.map((g, k) => `<button class="row" data-k="${k}" aria-pressed="${S.grp === k}"><span class="t"><span><i class="dot" style="background:${css(DEPTH[k])}"></i>${g.name}</span><span class="m">${g.share.toFixed(1)} %</span></span>
+        <div class="bar" style="width:${Math.max(1, g.share)}%;background:${css(DEPTH[k])}"></div><span class="m">${fmt(g.count)} earthquakes · mean magnitude ${g.mean_mag.toFixed(2)}</span></button>`).join("")}
+      <h2 style="margin-top:14px">With the plate boundaries (2nd dataset)</h2>
+      <table><tr><th>Group</th><th class="num">median distance to a trench</th><th class="num">within 1,000 km of a trench</th></tr>${D.q1.map(g => `<tr><td>${g.name}</td><td class="num">${fmt(g.trench_median)} km</td><td class="num">${g.trench_1000.toFixed(0)} %</td></tr>`).join("")}</table>
+      <p class="note">The deeper the earthquake, the farther it lies from the trench where the plate starts to dive: deep earthquakes happen inside the sinking plate, hundreds of kilometres from the surface boundary, yet almost all of them stay within 1,000 km of a subduction trench.</p>`;
+  else if (v === "patterns") ctl.innerHTML = `<h2>Q2 · Frequent patterns</h2><p class="lead">Association rules found by Apriori on three characteristics of each earthquake: depth group, magnitude range, latitude band (support ≥ ${(D.q2.min_support * 100).toFixed(1)} %, confidence ≥ ${(D.q2.min_confidence * 100).toFixed(0)} %, lift ≥ ${D.q2.min_lift.toFixed(2)}). Click a rule: the earthquakes that follow it light up.</p>
+      ${D.q2.rules.map((r, k) => `<button class="row" data-k="${k}" aria-pressed="${S.rule === k}"><span class="t"><span>${r.text}</span></span><span class="m">lift ${r.lift.toFixed(2)} · confidence ${(r.confidence * 100).toFixed(0)} % · support ${(r.support * 100).toFixed(1)} %</span></button>`).join("")}
+      <p class="note">Lift: how much more often the conclusion appears when the condition holds; 1 means no link. With the plate boundaries (2nd dataset): ${D.q2.trench_tropical.toFixed(0)} % of the length of subduction trenches lies in the tropics, against ${D.q2.all_tropical.toFixed(0)} % of all plate boundaries. Intermediate and deep earthquakes happen at subduction zones, which are more tropical than the other boundaries.</p>`;
+  else if (v === "forecast") ctl.innerHTML = `<h2>Q3 · Forecasting yearly counts</h2><p class="lead">Number of earthquakes per year. Grey: training years (${D.q3.years[0]}–${D.q3.test_start - 1}). White: observed test years. Blue: ARIMA${D.q3.order}. Amber, dashed: exponential smoothing. Violet, dotted: mean of the last 5 training years.</p>
+      <canvas class="plot" id="c-fc" width="640" height="300" aria-label="Yearly counts and forecasts"></canvas>
+      <table style="margin-top:10px"><tr><th>Method, tested on ${D.q3.test_start}–${D.q3.years[D.q3.years.length - 1]}</th><th class="num">MAE</th><th class="num">RMSE</th></tr>${D.q3.scores.map(s => `<tr><td>${s.method}</td><td class="num">${s.mae.toFixed(1)}</td><td class="num">${s.rmse.toFixed(1)}</td></tr>`).join("")}</table>
+      <p class="note">Errors in earthquakes per year. ARIMA: d = 1 chosen by an ADF test (p = ${D.q3.adf_level.toFixed(2)} on the counts), p and q by AIC. No method does better than the simple 5-year mean: yearly counts alone cannot forecast these fluctuations.</p>`;
+  else { const z = D.q4.clusters;
+    ctl.innerHTML = `<h2>Q4 · Spatial clusters</h2><p class="lead">DBSCAN on latitude and longitude with the haversine distance (radius ${D.q4.eps_km} km, at least ${D.q4.min_samples} earthquakes). The plate boundaries were not used; they only name the clusters afterwards.</p>
+      <div class="kpis"><div class="kpi"><b>${z.length}</b><span>clusters</span></div><div class="kpi"><b>${D.q4.noise_pct} %</b><span>unclustered</span></div><div class="kpi"><b>${D.q4.near_pct} %</b><span>of clustered events within 200 km of a boundary</span></div></div>
+      ${z.map(q => `<button class="row" data-k="${q.id}" aria-pressed="${S.zone === q.id}"><span class="t"><span><i class="dot" style="background:${css(CAT[q.id % CAT.length])}"></i>${q.id + 1}. ${q.boundary}</span><span class="m">${fmt(q.events)}</span></span><span class="m">${q.bclass} · max M ${q.max.toFixed(1)} · median depth ${fmt(q.depth)} km</span></button>`).join("")}
+      <p class="note">Each cluster is named after the plate boundary nearest to most of its earthquakes (2nd dataset).</p>`; }
+  const pl = $("#b-pl"); if (pl) pl.onclick = () => { S.plates = !S.plates; renderCtl(); paint(); };
+  ctl.querySelectorAll(".row[data-k]").forEach(b => b.onclick = () => { const k = +b.dataset.k;
+    if (v === "depth") S.grp = S.grp === k ? -1 : k;
+    if (v === "patterns") { S.rule = S.rule === k ? -1 : k;
+      if (S.rule >= 0) { let sx = 0, sy = 0, sz = 0, n = 0; const r = D.q2.rules[k]; for (let i = 0; i < N; i++) if (hasAll(i, r.a) && hasAll(i, r.c)) { sx += P[3 * i]; sy += P[3 * i + 1]; sz += P[3 * i + 2]; n++; }
+        const m = Math.hypot(sx, sy, sz); if (n && m / n > 0.45) { goal.th = Math.atan2(sx, sz); goal.ph = Math.acos(sy / m); idleAt = performance.now() + 6000; } } }
+    if (v === "clusters") { S.zone = S.zone === k ? -1 : k; const q = D.q4.clusters.find(q => q.id === k); if (S.zone >= 0) lookAt(q.lat, q.lon, 2.3); }
+    renderCtl(); paint(); });
+  drawYears(); drawForecast(); }
+function select(i) { S.sel = i; tip.style.display = "none"; const c = $("#card"), z = D.cluster[i];
+  c.innerHTML = `<button class="close" aria-label="Close">×</button><h2>Earthquake</h2><h3>Magnitude ${D.mag[i].toFixed(1)}</h3><p class="lead" style="margin:0">${dateOf(i)}</p>
+    <div class="kv"><div><span>Depth</span><b>${fmt(D.depth[i])} km</b></div><div><span>Depth group</span><b style="font-family:var(--body)">${D.depth[i] < 0 ? "—" : DEPTH_NAMES[depthClass(D.depth[i])]}</b></div>
+    <div><span>Latitude</span><b>${D.lat[i].toFixed(2)}°</b></div><div><span>Longitude</span><b>${D.lon[i].toFixed(2)}°</b></div>
+    <div style="grid-column:1/3"><span>Nearest plate boundary (2nd dataset)</span><b style="font-family:var(--body)">${D.bnames[D.bname[i]]}</b></div>
+    <div><span>Type of boundary</span><b style="font-family:var(--body);font-size:12px">${D.classes[D.bclass[i]]}</b></div><div><span>Distance to it</span><b>${fmt(D.bkm[i])} km</b></div>
+    <div style="grid-column:1/3"><span>Spatial cluster (Q4)</span><b style="font-family:var(--body)">${z < 0 ? "unclustered" : "cluster " + (z + 1) + " of " + D.q4.clusters.length}</b></div></div>`;
+  c.classList.add("on"); document.body.classList.add("picked"); c.querySelector(".close").onclick = unselect; ring.position.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]); ring.visible = true; lookAt(D.lat[i], D.lon[i]); }
+function unselect() { S.sel = -1; $("#card").classList.remove("on"); document.body.classList.remove("picked"); ring.visible = false; }
+
+/* ---------- time, views, loop ---------- */
+const tl = $("#tl"); let counts = null;
+function setTime(t) { S.t = Math.min(2017, Math.max(1965, t)); U.uT.value = S.t; tl.value = S.t; $("#year").textContent = Math.min(2016, Math.floor(S.t));
+  if (!counts) { counts = new Int32Array(53); for (let i = 0; i < N; i++) counts[Math.min(52, Math.floor(D.t[i]) - 1964)]++; for (let k = 1; k < 53; k++) counts[k] += counts[k - 1]; }
+  const y = Math.floor(S.t) - 1965; $("#count").textContent = fmt(y < 0 ? 0 : counts[Math.min(52, y)]) + " earthquakes"; }
+tl.oninput = () => { S.playing = false; $("#play").textContent = "▶"; setTime(+tl.value); drawYears(); drawForecast(); };
+$("#play").onclick = () => { S.playing = !S.playing; if (S.playing && S.t >= 2016.98) setTime(1965); $("#play").textContent = S.playing ? "❚❚" : "▶"; };
+$("#speed").onclick = () => { S.speed = S.speed === 1 ? 4 : S.speed === 4 ? 0.25 : 1; $("#speed").textContent = "speed ×" + S.speed; };
+function setView(v) { if (!["pulse", "depth", "patterns", "forecast", "clusters"].includes(v)) v = "pulse"; S.view = v; S.grp = S.rule = S.zone = -1;
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
+  if (v === "pulse" || v === "forecast") { if (!reduce && S.t >= 2016.9) { setTime(1965); S.playing = true; } } else { S.playing = false; setTime(2017); }
+  $("#play").textContent = S.playing ? "❚❚" : "▶"; renderCtl(); paint(); try { history.replaceState(null, "", "#" + v); } catch (e) {} }
+document.querySelector("nav").onclick = e => { const b = e.target.closest("button[data-v]"); if (b) { tourEnd(); unselect(); setView(b.dataset.v); } };
+/* ---------- guided tour ---------- */
+let tourI = -1;
+const TOUR = (() => { const sh = D.q1[0], dp = D.q1[2], r0 = D.q2.rules[0], best = D.q3.scores.slice().sort((a, b) => a.mae - b.mae)[0], z0 = D.q4.clusters[0];
+  const press = (sel) => { const b = ctl.querySelector(sel); if (b) b.click(); const on = ctl.querySelector('.row[aria-pressed="true"]'); if (on) on.scrollIntoView({block: "center"}); };
+  return [
+    {t: `${fmt(N)} earthquakes of magnitude 5.5 or more, from 1965 to 2016. They are not spread at random: they draw narrow belts, and those belts follow the tectonic plate boundaries of our second dataset (${D.near_pct} % of earthquakes lie within 200 km of one).`, run: () => { unselect(); setView("pulse"); setTime(1965); S.playing = true; $("#play").textContent = "❚❚"; goal.r = R0; }},
+    {t: `Query 1, grouping. ${sh.share.toFixed(0)} % of earthquakes are shallow, ${dp.share.toFixed(0)} % are deep; the mean magnitude barely changes with depth (${sh.mean_mag.toFixed(2)} against ${dp.mean_mag.toFixed(2)}).`, run: () => { unselect(); setView("depth"); press('.row[data-k="2"]'); lookAt(-20, -178, R0); }},
+    {t: `Deep earthquakes lie a median ${fmt(dp.trench_median)} km from a subduction trench, against ${fmt(sh.trench_median)} km for shallow ones: they happen inside the plate that sinks under the other, far below and far behind the surface boundary.`, run: () => { S.plates = true; paint(); lookAt(-22, -178, innerWidth < 900 ? 4 : 2.4); }},
+    {t: `Query 2, frequent patterns. ${r0.text}: confidence ${(r0.confidence * 100).toFixed(0)} %, lift ${r0.lift.toFixed(2)}. Subduction trenches, where such earthquakes happen, are more tropical than the other plate boundaries.`, run: () => { unselect(); setView("patterns"); press('.row[data-k="0"]'); }},
+    {t: `Query 3, forecasting. Yearly counts swing by hundreds from one year to the next. On 2007–2016, ${best.method} has the lowest error (${best.mae.toFixed(1)} earthquakes per year), but no method does clearly better than the plain 5-year mean.`, run: () => { unselect(); setView("forecast"); }},
+    {t: `Query 4, spatial clustering. DBSCAN, given only latitude and longitude, finds ${D.q4.clusters.length} clusters. The largest, along the ${z0.boundary} boundary (${z0.bclass}), holds ${fmt(z0.events)} earthquakes.`, run: () => { unselect(); setView("clusters"); S.zone = z0.id; renderCtl(); paint(); lookAt(z0.lat, z0.lon, innerWidth < 900 ? 4 : 2.3); }},
+  ]; })();
+function tourGo(k) { if (k < 0) k = 0; if (k >= TOUR.length) { tourEnd(); return; } tourI = k; document.body.classList.add("tour"); $("#tour-t").textContent = TOUR[k].t; $("#tour-n").textContent = `${k + 1} / ${TOUR.length}`;
+  $("#tour-prev").disabled = k === 0; $("#tour-next").textContent = k === TOUR.length - 1 ? "Finish" : "Next →"; TOUR[k].run(); }
+function tourEnd() { tourI = -1; document.body.classList.remove("tour"); }
+$("#tour-btn").onclick = () => tourGo(0); $("#tour-next").onclick = () => tourGo(tourI + 1); $("#tour-prev").onclick = () => tourGo(tourI - 1); $("#tour-x").onclick = tourEnd;
+addEventListener("keydown", e => { if (tourI < 0) return; if (e.key === "ArrowRight") tourGo(tourI + 1); if (e.key === "ArrowLeft") tourGo(tourI - 1); });
+addEventListener("hashchange", () => setView(location.hash.slice(1)));
+addEventListener("keydown", e => { if (e.key === "Escape") unselect(); if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("#play").click(); } });
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  if (w > 900) camera.setViewOffset(w, h, -120, 20, w, h); else camera.setViewOffset(w, h, 0, Math.round(h * 0.16), w, h);
+  camera.updateProjectionMatrix(); U.uScale.value = h * renderer.getPixelRatio() / (2 * Math.tan(21 * Math.PI / 180)); U.uPx.value = renderer.getPixelRatio(); }
+addEventListener("resize", resize); resize();
+let last = performance.now(), chartT = 0; const sunV = new THREE.Vector3();
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (S.playing) { setTime(S.t + dt * 2.2 * S.speed); if (S.t >= 2017) { S.playing = false; $("#play").textContent = "▶"; } if (now - chartT > 250) { chartT = now; drawYears(); drawForecast(); } }
+  if (!reduce && !ptr.size && now > idleAt + 3500) goal.th += dt * 0.045;
+  const k = reduce ? 1 : 0.08; rig.r += (goal.r - rig.r) * k; rig.th += (goal.th - rig.th) * k; rig.ph += (goal.ph - rig.ph) * k;
+  camera.position.set(rig.r * Math.sin(rig.ph) * Math.sin(rig.th), rig.r * Math.cos(rig.ph), rig.r * Math.sin(rig.ph) * Math.cos(rig.th)); camera.lookAt(0, 0, 0);
+  sunV.set(Math.sin(rig.th + 0.95), 0.28, Math.cos(rig.th + 0.95)).normalize(); earthMat.uniforms.sun.value.copy(sunV);
+  U.uBase.value = S.view === "pulse" || S.view === "forecast" ? 0.4 : 0.55; ring.scale.setScalar(rig.r * 0.045);
+  renderer.render(scene, camera); requestAnimationFrame(frame); }
+setView(location.hash.slice(1) || "pulse"); setTime(S.t);
+window.__app = {S, setView, setTime, select, D, goal, tourGo};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
