@@ -37,9 +37,9 @@ We apply the Knowledge Discovery in Databases (KDD) process to a real multidimen
 
 **PB2002 plate boundaries**: P. Bird (2003), *An updated digital model of plate boundaries*, Geochemistry, Geophysics, Geosystems 4(3), 1027. GeoJSON version by H. Ahlenius: https://github.com/fraxen/tectonicplates (ODC Attribution License). 5,824 boundary segments between 52 plates, each with its class (subduction zone, spreading ridge, transform fault, collision, rift...).
 
-For every earthquake we compute the distance to the nearest plate boundary and to the nearest subduction trench, and the name and class of that boundary. The indicators are computed without it; it is used afterwards to read them:
-- 85.7 % of earthquakes lie within 200 km of a plate boundary.
-- The median distance to a subduction trench grows with depth (125 km shallow, 210 km intermediate, 503 km deep), yet 98 % of deep earthquakes lie within 1,000 km of a trench: deep earthquakes happen inside the sinking plate.
+For each earthquake, we approximate the distance to the nearest plate boundary and subduction trench using the midpoints of mapped boundary segments. The boundary name and class are also recorded. This second dataset is used to interpret the indicators, rather than to calculate them:
+- 85.7 % of earthquakes lie within 200 km of a mapped boundary-segment midpoint (an approximate distance).
+- The median distance to a subduction trench grows with depth (125 km shallow, 210 km intermediate, 503 km deep), while about 98 % of deep earthquakes lie within 1,000 km of a trench, consistent with subduction-related deep seismicity.
 - 54.6 % of the length of subduction trenches is tropical, against 46.8 % of all boundaries, which is consistent with the depth → tropical rules of indicator 2.
 - 14 of the 15 DBSCAN clusters are named after a subduction zone; the other one is the India / Eurasia collision.
 
@@ -48,9 +48,9 @@ For every earthquake we compute the distance to the nearest plate boundary and t
 | # | Query | Method | Main result |
 |---|---|---|---|
 | 1 | How do counts and magnitudes differ with depth? | Grouping into shallow (< 70 km), intermediate (70–300 km) and deep (≥ 300 km) earthquakes | 80 % of earthquakes are shallow; mean magnitude barely changes with depth |
-| 2 | Which characteristics occur together? | Apriori on depth group, magnitude range and latitude band; rules with confidence ≥ 30 % and lift ≥ 1.10 | Intermediate and deep earthquakes are 19–25 % more frequent in tropical latitudes than chance would suggest |
-| 3 | Can yearly counts be forecast? | Exponential smoothing and ARIMA (d chosen by an ADF test, p and q by AIC), trained on 1965–2006, tested on 2007–2016, compared with a 5-year mean | No method beats the simple 5-year mean (MAE about 60 earthquakes per year) |
-| 4 | Where are earthquakes concentrated? | DBSCAN with the haversine distance; radius (200 km) justified by a k-distance curve and a sensitivity table | 15 clusters along the main seismic belts; 28 % of earthquakes stay unclustered |
+| 2 | Which characteristics occur together? | Apriori on depth group, magnitude range and latitude band; minimum support 3.5 %, confidence ≥ 30 % and lift ≥ 1.07 | Intermediate and deep earthquakes are 19–25 % more frequent in tropical latitudes than chance would suggest |
+| 3 | Can yearly counts be forecast? | Exponential smoothing and ARIMA (d chosen by an ADF test, p and q by AIC), trained on 1965–2006, tested on 2007–2016, compared with a 5-year mean | ARIMA has the lowest MAE (60.0) on 2007–2016, but the 5-year mean has the lowest average MAE (82.4) across four five-year evaluation periods |
+| 4 | Where are earthquakes concentrated? | DBSCAN with haversine distance (200 km radius, 70 minimum observations), with a parameter sensitivity table | 15 clusters along the main seismic belts; 28 % of earthquakes stay unclustered |
 
 Every indicator is explained in a markdown cell of the notebook: how it is computed, what it represents and how to read it.
 
@@ -69,7 +69,7 @@ Data-Science-Project/
 └── Flavigny_dashboard.html       # the dashboard, written by the notebook (evidence that it works)
 ```
 
-The notebook follows the course template: team and GitHub link, imports, function definitions (each with a comment giving its name, input and output), then a **main block** that calls every function in order:
+The notebook includes the team and GitHub link, documented functions, and a final `main()` function. Analyses and figures appear in their own sections; `main()` repeats the full workflow with duplicate outputs suppressed and exports the dashboard:
 
 1. data collection and column overview
 2. data quality and cleaning
@@ -79,7 +79,7 @@ The notebook follows the course template: team and GitHub link, imports, functio
 6. indicator 3: forecasting yearly counts
 7. indicator 4: spatial clustering (DBSCAN)
 8. second dataset: plate boundaries, used to interpret the indicators
-9. dashboard: writes `Flavigny_dashboard.html` and opens it
+9. dashboard: writes `Flavigny_dashboard.html` and displays a file link
 
 ## How to run
 
@@ -92,7 +92,7 @@ pip install -r requirements.txt
 jupyter notebook notebooks/Flavigny_notebook.ipynb
 ```
 
-Then run all cells (*Run → Run All Cells*). The notebook finds the data folder by itself; the whole run takes less than a minute and ends by opening the dashboard in the browser.
+Then run all cells (*Run → Run All Cells*). The notebook locates the project data and dashboard assets, produces the analyses, and displays a link to the generated `Flavigny_dashboard.html`. Open that HTML file separately in a browser.
 
 **In Google Colab**
 
