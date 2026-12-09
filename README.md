@@ -79,7 +79,7 @@ The notebook includes the team and GitHub link, documented functions, and a fina
 6. indicator 3: forecasting yearly counts
 7. indicator 4: spatial clustering (DBSCAN)
 8. second dataset: plate boundaries, used to interpret the indicators
-9. dashboard: writes `Flavigny_dashboard.html` and displays a file link
+9. dashboard: writes `Flavigny_dashboard.html`, displays a file link and opens it in the browser
 
 ## How to run
 
@@ -92,7 +92,7 @@ pip install -r requirements.txt
 jupyter notebook notebooks/Flavigny_notebook.ipynb
 ```
 
-Then run all cells (*Run → Run All Cells*). The notebook locates the project data and dashboard assets, produces the analyses, and displays a link to the generated `Flavigny_dashboard.html`. Open that HTML file separately in a browser.
+Then run all cells (*Run → Run All Cells*). The notebook locates the project data and dashboard assets, produces the analyses, and displays a link to the generated `Flavigny_dashboard.html`, then opens it automatically in your default browser.
 
 **In Google Colab**
 
